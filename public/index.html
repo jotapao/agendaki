@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Agendamento com Firebase</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Adiciona um spinner de carregamento */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #14b8a6; /* Teal-500 */
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Mensagem de Erro de Configuração -->
+    <div id="config-error" class="hidden fixed inset-0 bg-red-100 z-50 p-8 flex items-center justify-center text-center">
+        <div>
+            <h2 class="text-3xl font-bold text-red-800">Erro de Configuração</h2>
+            <p class="text-red-700 mt-4 text-lg">
+                Parece que as chaves de configuração do Firebase não foram adicionadas corretamente.
+            </p>
+            <p class="mt-2 text-gray-600">
+                Por favor, abra o código, encontre o objeto <strong>`firebaseConfig`</strong> e substitua os valores de exemplo pelas credenciais do seu projeto Firebase para que a aplicação possa conectar-se à base de dados.
+            </p>
+        </div>
+    </div>
+
+    <div class="container mx-auto p-4 md:p-8">
+        
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-teal-500 to-cyan-600">Agende o seu Horário</h1>
+            <p class="text-gray-500 mt-2 text-lg">Simples, rápido e moderno.</p>
+        </header>
+
+        <main class="bg-white rounded-2xl shadow-xl p-6 md:p-10 grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
+            
+            <div class="lg:col-span-1 border-r-0 lg:border-r lg:pr-8 border-gray-200">
+                <div class="sticky top-8">
+                    <h2 class="text-2xl font-bold mb-1">1. Escolha o Serviço</h2>
+                    <p class="text-gray-400 mb-6">Selecione um dos nossos serviços abaixo.</p>
+                    
+                    <div id="services-list" class="space-y-4">
+                        <!-- Loader enquanto os serviços são carregados -->
+                        <div class="flex justify-center items-center h-40">
+                            <div class="loader"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <h2 class="text-2xl font-bold mb-1">2. Escolha a Data e Hora</h2>
+                <p class="text-gray-400 mb-6">Os horários disponíveis serão exibidos após selecionar uma data.</p>
+                
+                <div id="calendar" class="bg-gray-50 p-4 rounded-lg">
+                    <div class="flex items-center justify-between mb-4">
+                        <button id="prev-month" class="p-2 rounded-full hover:bg-gray-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+                        </button>
+                        <h3 id="month-year" class="text-xl font-semibold"></h3>
+                        <button id="next-month" class="p-2 rounded-full hover:bg-gray-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+                        </button>
+                    </div>
+                    <div id="calendar-days" class="grid grid-cols-7 gap-1 text-center font-medium text-gray-500 mb-2">
+                        <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+                    </div>
+                    <div id="calendar-dates" class="grid grid-cols-7 gap-2"></div>
+                </div>
+
+                <div id="time-slots-container" class="mt-8 hidden">
+                    <h3 class="text-xl font-semibold mb-4">Horários disponíveis para <span id="selected-date-display" class="text-teal-600"></span></h3>
+                    <div id="time-slots" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                        <!-- Horários serão preenchidos aqui. Um loader pode ser adicionado. -->
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <div id="confirmation-banner" class="fixed bottom-0 left-0 right-0 bg-white p-4 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] text-center transform translate-y-full transition-transform duration-300">
+            <div id="booking-details">
+                <p class="mb-2 text-lg">
+                    <span id="summary-service" class="font-bold text-teal-600"></span> em 
+                    <span id="summary-date" class="font-bold"></span> às 
+                    <span id="summary-time" class="font-bold"></span>.
+                </p>
+                <!-- Campos para nome e telefone -->
+                <div class="flex justify-center items-center gap-4 mb-4 mt-4 max-w-lg mx-auto">
+                    <input type="text" id="client-name" placeholder="O seu nome" class="w-1/2 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" required>
+                    <input type="tel" id="client-phone" placeholder="O seu telemóvel" class="w-1/2 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500" required>
+                </div>
+            </div>
+            <button id="confirm-booking" class="bg-gradient-to-r from-teal-500 to-cyan-500 text-white font-bold py-3 px-8 rounded-full hover:opacity-90 transition-opacity shadow-lg">
+                Confirmar Agendamento
+            </button>
+        </div>
+    </div>
+
+    <div id="success-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 text-center max-w-sm mx-auto transform transition-all scale-95 opacity-0">
+            <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 text-green-600"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-900">Agendado com Sucesso!</h3>
+            <p class="text-gray-500 mt-2">Receberá uma confirmação em breve. Obrigado!</p>
+            <button id="close-modal" class="mt-6 bg-gray-200 text-gray-800 font-bold py-2 px-6 rounded-full hover:bg-gray-300 transition-colors">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-firestore-compat.js"></script>
+
+    <script>
+    // --- PASSO 1: INICIALIZAÇÃO DO FIREBASE ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyDzn1OGxtjM9tkPClisi08_Qjm9Dh7VUW0",
+        authDomain: "agendaki-4cdfc.firebaseapp.com",
+        projectId: "agendaki-4cdfc",
+        storageBucket: "agendaki-4cdfc.appspot.com",
+        messagingSenderId: "233009057283",
+        appId: "1:233009057283:web:4a62c8ad8eb8b80440c836",
+        measurementId: "G-5BHWSKCTEW"
+    };
+
+    // --- VERIFICAÇÃO DE CONFIGURAÇÃO ---
+    if (firebaseConfig.projectId === "SEU_PROJECT_ID" || firebaseConfig.apiKey === "SUA_API_KEY") {
+        document.getElementById('config-error').classList.remove('hidden');
+    }
+
+    // Inicializa o Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (firebaseConfig.projectId === "SEU_PROJECT_ID" || firebaseConfig.apiKey === "SUA_API_KEY") {
+            document.getElementById('services-list').innerHTML = '';
+            return;
+        }
+
+        let services = []; 
+
+        let currentDate = new Date();
+        let selectedService = null;
+        let selectedDate = null;
+        let selectedTime = null;
+
+        const servicesListEl = document.getElementById('services-list');
+        const monthYearEl = document.getElementById('month-year');
+        const calendarDatesEl = document.getElementById('calendar-dates');
+        const prevMonthBtn = document.getElementById('prev-month');
+        const nextMonthBtn = document.getElementById('next-month');
+        const timeSlotsContainerEl = document.getElementById('time-slots-container');
+        const timeSlotsEl = document.getElementById('time-slots');
+        const selectedDateDisplayEl = document.getElementById('selected-date-display');
+        const confirmationBannerEl = document.getElementById('confirmation-banner');
+        const summaryServiceEl = document.getElementById('summary-service');
+        const summaryDateEl = document.getElementById('summary-date');
+        const summaryTimeEl = document.getElementById('summary-time');
+        const confirmBookingBtn = document.getElementById('confirm-booking');
+        const successModalEl = document.getElementById('success-modal');
+        const closeModalBtn = document.getElementById('close-modal');
+        const clientNameInput = document.getElementById('client-name');
+        const clientPhoneInput = document.getElementById('client-phone');
+
+        const fetchAndRenderServices = async () => {
+            try {
+                const snapshot = await db.collection('servicos').where('ativo', '==', true).get();
+                services = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                servicesListEl.innerHTML = ''; 
+                if (services.length === 0) {
+                    servicesListEl.innerHTML = '<p class="text-gray-500">Nenhum serviço disponível no momento.</p>';
+                    return;
+                }
+
+                services.forEach(service => {
+                    const serviceEl = document.createElement('div');
+                    serviceEl.className = 'p-4 border rounded-lg cursor-pointer hover:border-teal-500 hover:bg-teal-50 transition-all';
+                    serviceEl.dataset.serviceId = service.id;
+                    serviceEl.innerHTML = `
+                        <h4 class="font-bold text-lg">${service.nome}</h4>
+                        <p class="text-gray-500">${service.duracao_minutos} min - R$ ${service.preco.toFixed(2)}</p>
+                    `;
+                    serviceEl.addEventListener('click', () => handleServiceSelection(service));
+                    servicesListEl.appendChild(serviceEl);
+                });
+            } catch (error) {
+                console.error("Erro ao buscar serviços: ", error);
+                servicesListEl.innerHTML = '<p class="text-red-500">Não foi possível carregar os serviços. Verifique a sua ligação à internet e a configuração do Firebase.</p>';
+            }
+        };
+
+        const renderCalendar = () => {
+            currentDate.setDate(1);
+            const month = currentDate.getMonth();
+            const year = currentDate.getFullYear();
+            const firstDayOfMonth = new Date(year, month, 1).getDay();
+            const lastDateOfMonth = new Date(year, month + 1, 0).getDate();
+            
+            monthYearEl.textContent = `${currentDate.toLocaleString('pt-BR', { month: 'long' })} de ${year}`;
+            calendarDatesEl.innerHTML = '';
+
+            for (let i = 0; i < firstDayOfMonth; i++) {
+                calendarDatesEl.innerHTML += `<div class="p-2"></div>`;
+            }
+
+            const today = new Date();
+            for (let i = 1; i <= lastDateOfMonth; i++) {
+                const date = new Date(year, month, i);
+                const dateEl = document.createElement('button');
+                dateEl.textContent = i;
+                dateEl.className = 'p-2 rounded-full transition-colors w-10 h-10 mx-auto flex items-center justify-center';
+                
+                const isPast = date < new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                
+                if (isPast) {
+                    dateEl.classList.add('text-gray-300', 'cursor-not-allowed');
+                    dateEl.disabled = true;
+                } else {
+                    dateEl.classList.add('hover:bg-teal-100');
+                    dateEl.addEventListener('click', () => handleDateSelection(date));
+                }
+
+                if (i === today.getDate() && month === today.getMonth() && year === today.getFullYear()) {
+                    dateEl.classList.add('bg-teal-500', 'text-white', 'font-bold');
+                }
+                
+                if (selectedDate && i === selectedDate.getDate() && month === selectedDate.getMonth() && year === selectedDate.getFullYear()) {
+                    dateEl.classList.add('bg-cyan-600', 'text-white', 'font-bold', 'ring-2', 'ring-cyan-500');
+                }
+
+                calendarDatesEl.appendChild(dateEl);
+            }
+        };
+
+        // ALTERAÇÃO: Função agora busca os agendamentos do dia no Firestore
+        const generateTimeSlots = async (date, duration) => {
+            timeSlotsEl.innerHTML = '<div class="loader mx-auto"></div>'; // Mostra o loader
+            timeSlotsContainerEl.style.display = 'block';
+            selectedDateDisplayEl.textContent = date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
+
+            // 1. Definir o início e o fim do dia selecionado
+            const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
+            const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+
+            // 2. Buscar agendamentos existentes para esse dia
+            let dayBookedTimes = [];
+            try {
+                const snapshot = await db.collection('agendamentos')
+                    .where('data_hora', '>=', startOfDay)
+                    .where('data_hora', '<=', endOfDay)
+                    .get();
+                
+                dayBookedTimes = snapshot.docs.map(doc => {
+                    const docDate = doc.data().data_hora.toDate();
+                    return `${docDate.getHours().toString().padStart(2, '0')}:${docDate.getMinutes().toString().padStart(2, '0')}`;
+                });
+            } catch (error) {
+                console.error("Erro ao buscar horários: ", error);
+                // A mensagem de erro do Firebase na consola terá um link para criar o índice necessário
+                timeSlotsEl.innerHTML = `<p class="col-span-full text-red-500">Erro ao carregar horários. Pode ser necessário criar um índice na base de dados. Verifique a consola (F12).</p>`;
+                return;
+            }
+
+            // 3. Gerar os horários disponíveis
+            timeSlotsEl.innerHTML = ''; // Limpa o loader
+            const startTime = 9 * 60;
+            const endTime = 18 * 60;
+            const interval = 15;
+            let slotsAvailable = 0;
+
+            for (let time = startTime; time <= endTime - duration; time += interval) {
+                const hour = Math.floor(time / 60).toString().padStart(2, '0');
+                const minute = (time % 60).toString().padStart(2, '0');
+                const timeStr = `${hour}:${minute}`;
+
+                if (!dayBookedTimes.includes(timeStr)) {
+                    slotsAvailable++;
+                    const timeSlotEl = document.createElement('button');
+                    timeSlotEl.textContent = timeStr;
+                    timeSlotEl.className = 'p-2 border rounded-lg hover:bg-teal-500 hover:text-white transition-colors';
+                    if (selectedTime === timeStr) {
+                        timeSlotEl.className = 'p-2 border rounded-lg bg-teal-500 text-white transition-colors';
+                    }
+                    timeSlotEl.addEventListener('click', () => handleTimeSelection(timeStr));
+                    timeSlotsEl.appendChild(timeSlotEl);
+                }
+            }
+            if (slotsAvailable === 0) {
+                timeSlotsEl.innerHTML = '<p class="col-span-full text-gray-500">Nenhum horário disponível para este dia.</p>';
+            }
+        };
+        
+        const handleServiceSelection = (service) => {
+            selectedService = service;
+            document.querySelectorAll('#services-list > div').forEach(el => {
+                el.classList.remove('bg-teal-100', 'border-teal-500', 'ring-2', 'ring-teal-400');
+            });
+            document.querySelector(`[data-service-id='${service.id}']`).classList.add('bg-teal-100', 'border-teal-500', 'ring-2', 'ring-teal-400');
+            
+            if (selectedDate) {
+                generateTimeSlots(selectedDate, selectedService.duracao_minutos);
+            }
+            updateConfirmationBanner();
+        };
+
+        // ALTERAÇÃO: Função agora é async para aguardar a geração de horários
+        const handleDateSelection = async (date) => {
+            selectedDate = date;
+            selectedTime = null;
+            renderCalendar();
+            
+            if (selectedService) {
+                await generateTimeSlots(date, selectedService.duracao_minutos);
+            } else {
+                timeSlotsContainerEl.style.display = 'none';
+                alert('Por favor, selecione um serviço primeiro!');
+            }
+            updateConfirmationBanner();
+        };
+        
+        const handleTimeSelection = (time) => {
+            selectedTime = time;
+            document.querySelectorAll('#time-slots button').forEach(btn => {
+                btn.className = btn.textContent === time 
+                    ? 'p-2 border rounded-lg bg-teal-500 text-white transition-colors' 
+                    : 'p-2 border rounded-lg hover:bg-teal-500 hover:text-white transition-colors';
+            });
+            updateConfirmationBanner();
+        };
+        
+        const updateConfirmationBanner = () => {
+            if (selectedService && selectedDate && selectedTime) {
+                summaryServiceEl.textContent = selectedService.nome;
+                summaryDateEl.textContent = selectedDate.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+                summaryTimeEl.textContent = selectedTime;
+                confirmationBannerEl.classList.remove('translate-y-full');
+            } else {
+                confirmationBannerEl.classList.add('translate-y-full');
+            }
+        };
+
+        const showSuccessModal = () => {
+            const modalContent = successModalEl.querySelector('div > div');
+            successModalEl.classList.remove('hidden');
+            setTimeout(() => {
+                successModalEl.classList.remove('opacity-0');
+                modalContent.classList.remove('scale-95', 'opacity-0');
+            }, 10);
+        };
+
+        const hideSuccessModal = () => {
+            const modalContent = successModalEl.querySelector('div > div');
+            successModalEl.classList.add('opacity-0');
+            modalContent.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                successModalEl.classList.add('hidden');
+                selectedService = null;
+                selectedDate = null;
+                selectedTime = null;
+                clientNameInput.value = '';
+                clientPhoneInput.value = '';
+                timeSlotsContainerEl.style.display = 'none';
+                updateConfirmationBanner();
+                fetchAndRenderServices();
+                renderCalendar();
+            }, 300);
+        };
+        
+        prevMonthBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        nextMonthBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        });
+        
+        confirmBookingBtn.addEventListener('click', async () => {
+            if (!selectedService || !selectedDate || !selectedTime || !clientNameInput.value || !clientPhoneInput.value) {
+                alert('Por favor, preencha todos os campos antes de confirmar.');
+                return;
+            }
+
+            confirmBookingBtn.disabled = true;
+            confirmBookingBtn.textContent = 'A agendar...';
+
+            const [hours, minutes] = selectedTime.split(':');
+            const appointmentDateTime = new Date(selectedDate.getTime());
+            appointmentDateTime.setHours(hours);
+            appointmentDateTime.setMinutes(minutes);
+
+            const newAppointment = {
+                servicoId: selectedService.id,
+                nomeServico: selectedService.nome,
+                data_hora: firebase.firestore.Timestamp.fromDate(appointmentDateTime),
+                nome_cliente: clientNameInput.value,
+                telefone_cliente: clientPhoneInput.value,
+                status: 'Confirmado'
+            };
+
+            try {
+                await db.collection('agendamentos').add(newAppointment);
+                showSuccessModal();
+            } catch (error) {
+                console.error("Erro ao salvar agendamento: ", error);
+                alert("Ocorreu um erro ao tentar agendar. Por favor, tente novamente.");
+            } finally {
+                confirmBookingBtn.disabled = false;
+                confirmBookingBtn.textContent = 'Confirmar Agendamento';
+            }
+        });
+
+        closeModalBtn.addEventListener('click', hideSuccessModal);
+
+        fetchAndRenderServices();
+        renderCalendar();
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Painel de Administração</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+
+    <div class="w-full max-w-md">
+        <form id="login-form" class="bg-white shadow-lg rounded-xl px-8 pt-6 pb-8 mb-4">
+            <div class="mb-8 text-center">
+                <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-teal-500 to-cyan-600">Acesso Restrito</h1>
+                <p class="text-gray-500 mt-2">Faça login para aceder ao painel.</p>
+            </div>
+            
+            <div class="mb-4">
+                <label class="block text-gray-700 text-sm font-bold mb-2" for="email">
+                    E-mail
+                </label>
+                <input class="shadow-sm appearance-none border rounded-lg w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-teal-500" id="email" type="email" placeholder="seu-email@exemplo.com" required>
+            </div>
+            
+            <div class="mb-6">
+                <label class="block text-gray-700 text-sm font-bold mb-2" for="password">
+                    Palavra-passe
+                </label>
+                <input class="shadow-sm appearance-none border rounded-lg w-full py-3 px-4 text-gray-700 mb-3 leading-tight focus:outline-none focus:ring-2 focus:ring-teal-500" id="password" type="password" placeholder="******************" required>
+            </div>
+            
+            <!-- Mensagem de Erro -->
+            <p id="error-message" class="text-red-500 text-xs italic mb-4 hidden"></p>
+
+            <div class="flex items-center justify-between">
+                <button class="w-full bg-gradient-to-r from-teal-500 to-cyan-500 hover:opacity-90 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:shadow-outline" type="submit">
+                    Entrar
+                </button>
+            </div>
+        </form>
+        <p class="text-center text-gray-500 text-xs">
+            &copy;2025 O Seu Negócio. Todos os direitos reservados.
+        </p>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-auth-compat.js"></script>
+
+    <script>
+    // COLE AQUI O MESMO OBJETO de configuração do seu projeto Firebase.
+    const firebaseConfig = {
+        apiKey: "AIzaSyDzn1OGxtjM9tkPClisi08_Qjm9Dh7VUW0",
+        authDomain: "agendaki-4cdfc.firebaseapp.com",
+        projectId: "agendaki-4cdfc",
+        storageBucket: "agendaki-4cdfc.appspot.com",
+        messagingSenderId: "233009057283",
+        appId: "1:233009057283:web:4a62c8ad8eb8b80440c836",
+        measurementId: "G-5BHWSKCTEW"
+    };
+
+    // Inicializa o Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    const loginForm = document.getElementById('login-form');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const errorMessage = document.getElementById('error-message');
+
+    loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = emailInput.value;
+        const password = passwordInput.value;
+
+        auth.signInWithEmailAndPassword(email, password)
+            .then((userCredential) => {
+                // Login bem-sucedido, redireciona para o painel de administração
+                window.location.href = '/admin.html';
+            })
+            .catch((error) => {
+                // Mostra uma mensagem de erro
+                errorMessage.textContent = 'E-mail ou palavra-passe incorretos. Tente novamente.';
+                errorMessage.classList.remove('hidden');
+            });
+    });
+    </script>
+</body>
+</html>
